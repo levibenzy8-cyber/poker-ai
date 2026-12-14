@@ -147,10 +147,10 @@ Queen, call with a Queen 1/3 of the time.
 Value for player 1 at equilibrium: **−0.0856 chips per hand** (going first
 is a disadvantage here too).
 
-**Finding:** CFR+ reaches CFR's 2,000-iteration accuracy in about 300
+**Finding:** CFR+ beats CFR's 2,000-iteration accuracy in about 200
 iterations, and after 2,000 iterations it's **~90× less exploitable**. Vanilla
 CFR's error falls roughly like 1/T on this chart; CFR+ falls much faster.
-Leduc needs ~13× more time per iteration than Kuhn (≈13 ms vs 0.07 ms).
+Each Leduc iteration costs ~180× a Kuhn iteration (≈13 ms vs 0.07 ms in pure Python).
 
 **Verified against Google DeepMind's OpenSpiel library:** the uniform random
 policy's exploitability (2.373611) and vanilla CFR's exploitability after
@@ -166,3 +166,45 @@ saw a different strategy than earlier ones. Kuhn still looked fine, but Leduc
 converged ~10× slower than it should. The fix: collect regret changes during
 the walk and apply them after, so one iteration = one fixed strategy.
 Comparing against OpenSpiel is what caught it.
+
+---
+
+## Level 4: the bot
+
+| File | What it does |
+|---|---|
+| `bot/agents.py` | CFR bot (plays the solved Leduc strategy) + 4 baselines + a best-response "cheater" |
+| `bot/match.py` | Simulates hands (switching seats every hand) **and** computes the exact expected result |
+| `scripts/bot_match.py` | 100,000 hands per matchup → `results/bot_results.csv`, chart |
+
+Every agent is one function: (information set, legal actions) → probabilities.
+That lets the same agent be simulated *and* evaluated exactly on the tree,
+so the simulator is checked against the truth.
+
+### Results (`python -m scripts.bot_match`, chips per 100 hands, ante = 1)
+
+| Opponent | CFR bot, 100k hands (95% CI) | CFR bot, exact | Best response (ceiling) |
+|---|---|---|---|
+| Random | +71.9 ± 2.7 | +70.7 | +237.4 |
+| Calling station | +64.4 ± 2.3 | +63.3 | +146.7 |
+| Maniac (always raises) | +32.3 ± 4.2 | +33.5 | +236.7 |
+| Tight rule-based bot | −0.3 ± 1.8 | **+0.2** | +66.7 |
+
+**Findings:**
+1. Every simulated win rate lands inside its confidence interval around the
+   exact value, so the simulator is right.
+2. The equilibrium bot **never loses** in expectation, but it barely beats the
+   tight bot (+0.2 per 100) and leaves most of the money on the table against
+   weak players: a best response wins 3–7× more. Nash play is *defensive*.
+   Winning big means modeling and exploiting the opponent, at the risk of
+   being exploited back. That tradeoff is the core of real poker AI (and of
+   market making).
+3. Sanity check: the best response wins exactly the opponent's
+   exploitability (e.g. 2.367 chips/hand vs the Maniac), and nobody can beat
+   the CFR bot by more than 0.00008 chips/hand.
+
+![Bot win rates](results/bot_winrates.png)
+
+*Not done yet (roadmap): an abstracted Limit Hold'em bot. Leduc is solved
+exactly here; real Hold'em needs card abstraction, which is the experiment
+in the research question.*

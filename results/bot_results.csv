@@ -1,0 +1,5 @@
+opponent,cfr_sim_per100,ci95_per100,cfr_exact_per100,best_response_per100
+Random,71.90,2.71,70.72,237.36
+Calling station,64.44,2.34,63.32,146.67
+Maniac,32.26,4.15,33.46,236.67
+Tight (rule-based),-0.31,1.80,0.18,66.67
