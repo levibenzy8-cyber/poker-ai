@@ -208,3 +208,55 @@ so the simulator is checked against the truth.
 *Not done yet (roadmap): an abstracted Limit Hold'em bot. Leduc is solved
 exactly here; real Hold'em needs card abstraction, which is the experiment
 in the research question.*
+
+---
+
+## Level 5: Poker Probability Coach (web app)
+
+```bash
+uvicorn api.server:app --reload     # then open http://127.0.0.1:8000
+```
+
+A dark poker-table web app that teaches the math, powered by the same
+engine and solver code. `api/server.py` is a thin FastAPI layer;
+`web/` is plain HTML, CSS and JavaScript (no build step, no Node).
+
+| Tab | What you do | Powered by |
+|---|---|---|
+| **Hand Lab** | Pick any cards → live equity, outs, rule-of-4 vs exact | `engine/equity.py`, `engine/odds.py` |
+| **Decision Trainer** | Face-up spot: estimate your equity, call or fold, see the EV math | `advise()` |
+| **Drills** | 60-second rapid-fire pot odds / outs / EV quiz with a best score | same formulas, in JS |
+| **Play the Bot** | Heads-up Leduc vs the CFR+ bot; after each hand see what equilibrium would have done | `bot/agents.py` |
+| **Solver** | Drag a slider from 1 to 50,000 iterations and watch CFR learn Kuhn | `solver/kuhn.py` |
+
+![Hand Lab](docs/screenshots/lab.png)
+![Decision Trainer](docs/screenshots/trainer.png)
+![Play the Bot](docs/screenshots/play.png)
+![Solver](docs/screenshots/solver.png)
+
+---
+
+## Project map
+
+```
+engine/   cards.py · evaluator.py · equity.py · odds.py
+solver/   kuhn.py · leduc.py · tree.py · cfr.py · exploitability.py
+bot/      agents.py · match.py
+api/      server.py
+web/      index.html · styles.css · app.js
+scripts/  benchmark · mc_convergence · solve · bot_match
+tests/    72 fast tests (+1 slow exact-preflop test: pytest -m slow)
+results/  charts, CSVs, the solved Leduc strategy
+```
+
+## What's next
+- Abstracted Limit Hold'em: bucket hands by equity, solve with CFR+, measure
+  exploitability vs number of buckets (the research question's second half).
+- Speed: rewrite the evaluator hot loop with a lookup table or in C++, and
+  report the speedup.
+- Coach: track accuracy over sessions to measure whether people improve.
+
+## How this was built
+Claude (an AI assistant) wrote the first version of the code. I studied it,
+rebuilt key functions from scratch and extended it, and I can explain and
+change every part. The study plan is in `STUDY_PLAN.md`.
