@@ -72,3 +72,42 @@ takes ~24 s.
 100× more samples buys 10× more accuracy. That's why fast evaluators matter.
 
 ![Monte Carlo convergence](results/mc_convergence.png)
+
+---
+
+## Level 2: outs, pot odds and the EV advisor
+
+`engine/odds.py` turns equity into a decision.
+
+**The one formula to know.** Pot is $100, villain bets $50. The pot is now
+$150 and calling costs $50.
+
+- Pot odds = 50 / (150 + 50) = **25%**. Call only with more than 25% equity.
+- With a flush draw (35%): EV(call) = 0.35 × 200 − 50 = **+$20**.
+- With 20% equity: EV(call) = 0.20 × 200 − 50 = **−$10**. Fold.
+
+**Semi-bluff raise** (raise to $150; villain folds 40% of the time):
+EV = 0.40 × 150 + 0.60 × (0.35 × 400 − 150) = **+$54**, beating the call.
+Fold equity is why aggressive draws make money.
+
+### Does the "rule of 2 and 4" work?
+
+Outs × 4 ≈ % to hit by the river (from the flop); outs × 2 ≈ % on the next card.
+
+| Outs | Rule of 4 | Exact (flop → river) | Rule of 2 | Exact (turn → river) |
+|---|---|---|---|---|
+| 4 (gutshot) | 16% | 16.5% | 8% | 8.7% |
+| 8 (open-ender) | 32% | 31.5% | 16% | 17.4% |
+| 9 (flush draw) | 36% | 35.0% | 18% | 19.6% |
+| 12 | 48% | 45.0% | 24% | 26.1% |
+| 15 (flush + straight draw) | 60% | **54.1%** | 30% | 32.6% |
+| 20 | 80% | **67.5%** | 40% | 43.5% |
+
+**Finding:** the rule of 4 is within 1 point up to 9 outs, then **overestimates**
+big draws (it ignores that you can hit on both cards, so it double counts).
+The rule of 2 always **underestimates** slightly (x/46 is a bit more than 2x%).
+Exact formula: 1 − C(unseen − outs, k) / C(unseen, k).
+
+`outs_vs(hero, villain, board)` counts real outs against a known hand, and the
+tests check that outs / 44 equals the exact equity on the turn
+(A♥K♥ vs Q♠Q♦ on 7♥2♥9♣3♦: 15 outs, 15/44 = 34.1%).
