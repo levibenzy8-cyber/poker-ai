@@ -259,4 +259,4 @@ results/  charts, CSVs, the solved Leduc strategy
 ## How this was built
 Claude (an AI assistant) wrote the first version of the code. I studied it,
 rebuilt key functions from scratch and extended it, and I can explain and
-change every part. The study plan is in `STUDY_PLAN.md`.
+change every part.
