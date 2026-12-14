@@ -111,3 +111,58 @@ Exact formula: 1 − C(unseen − outs, k) / C(unseen, k).
 `outs_vs(hero, villain, board)` counts real outs against a known hand, and the
 tests check that outs / 44 equals the exact equity on the turn
 (A♥K♥ vs Q♠Q♦ on 7♥2♥9♣3♦: 15 outs, 15/44 = 34.1%).
+
+---
+
+## Level 3: CFR solver (Kuhn → Leduc)
+
+| File | What it does |
+|---|---|
+| `solver/kuhn.py` | Kuhn poker + vanilla CFR in ~100 lines. **The one to know cold.** |
+| `solver/leduc.py` | Leduc Hold'em rules (6 cards, 2 betting rounds, a public card). |
+| `solver/tree.py` | Expands any game into a tree once, so solvers don't recompute rules. |
+| `solver/cfr.py` | Generic CFR and CFR+ (regret matching+, linear averaging). |
+| `solver/exploitability.py` | Best response → exploitability, our "distance from Nash" meter. |
+
+**Regret matching with numbers.** At some decision, suppose my total regrets
+are pass = +2, bet = +6. I play pass 2/8 = 25%, bet 6/8 = 75%. If both were
+negative, I'd play 50/50. That's the entire learning rule.
+
+### Results (`python -m scripts.solve`)
+
+**Kuhn (12 information sets).** CFR finds player 1's value **−0.05556 =
+−1/18**, matching Kuhn's 1950 solution, and the strategy has the textbook
+shape: bluff a Jack α ≈ 22% of the time, bet a King 3α ≈ 66%, never bet a
+Queen, call with a Queen 1/3 of the time.
+
+**Leduc (288 information sets, 3,780 decision nodes).**
+
+| Iterations | CFR exploitability | CFR+ exploitability |
+|---|---|---|
+| 10 | 0.889 | 0.616 |
+| 100 | 0.0957 | 0.0134 |
+| 1,000 | 0.0118 | 0.00026 |
+| 2,000 | 0.0074 | **0.00008** |
+
+Value for player 1 at equilibrium: **−0.0856 chips per hand** (going first
+is a disadvantage here too).
+
+**Finding:** CFR+ reaches CFR's 2,000-iteration accuracy in about 300
+iterations, and after 2,000 iterations it's **~90× less exploitable**. Vanilla
+CFR's error falls roughly like 1/T on this chart; CFR+ falls much faster.
+Leduc needs ~13× more time per iteration than Kuhn (≈13 ms vs 0.07 ms).
+
+**Verified against Google DeepMind's OpenSpiel library:** the uniform random
+policy's exploitability (2.373611) and vanilla CFR's exploitability after
+10, 100, 300 and 1,000 iterations match OpenSpiel to 5 decimal places
+(tests lock in the first two).
+
+![Exploitability vs iterations](results/exploitability.png)
+
+**Bug worth knowing about (found while building).** The first version
+updated regrets *during* the tree walk. In Leduc the same information set
+appears at several nodes (one per opponent card and board), so later nodes
+saw a different strategy than earlier ones. Kuhn still looked fine, but Leduc
+converged ~10× slower than it should. The fix: collect regret changes during
+the walk and apply them after, so one iteration = one fixed strategy.
+Comparing against OpenSpiel is what caught it.
