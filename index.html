@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Poker Probability Coach</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♠</text></svg>">
+  <link rel="stylesheet" href="styles.css">
+<meta name="description" content="Hold'em equity lab, pot-odds trainer, and heads-up Leduc poker against a CFR game-theory bot. Runs entirely in your browser.">
+<script>window.PY_APP={"module": "api.server"};</script>
+<script src="boot.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">♠</span>
+      <div>
+        <div class="brand-name">Poker Probability Coach</div>
+        <div class="brand-sub">Equity · pot odds · game theory</div>
+      </div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="lab" class="active">Hand Lab</button>
+      <button data-tab="trainer">Decision Trainer</button>
+      <button data-tab="drills">Drills</button>
+      <button data-tab="play">Play the Bot</button>
+      <button data-tab="solver">Solver</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ======================= HAND LAB ======================= -->
+    <section id="lab" class="tab-panel active">
+      <div class="panel-head">
+        <h1>Hand Lab</h1>
+        <p>Pick the cards. See who's ahead, by how much, and why.</p>
+      </div>
+      <div class="lab-grid">
+        <div class="felt">
+          <div class="seat">
+            <div class="seat-label">Villain <button class="chip-btn" id="villain-random">random hand</button></div>
+            <div class="slots" id="villain-slots"></div>
+            <div class="hand-name" id="villain-hand"></div>
+          </div>
+          <div class="board">
+            <div class="seat-label">Board</div>
+            <div class="slots" id="board-slots"></div>
+          </div>
+          <div class="seat">
+            <div class="seat-label">You</div>
+            <div class="slots" id="hero-slots"></div>
+            <div class="hand-name" id="hero-hand"></div>
+          </div>
+          <div class="felt-actions">
+            <button class="ghost" id="lab-clear">Clear</button>
+            <button class="ghost" id="lab-example">Example: flush draw</button>
+          </div>
+        </div>
+        <div class="card-panel">
+          <div class="equity-block">
+            <div class="eq-row"><span>You</span><span id="eq-hero" class="eq-num">–</span></div>
+            <div class="eq-bar"><div id="eq-bar-hero" class="eq-fill hero"></div><div id="eq-bar-tie" class="eq-fill tie"></div></div>
+            <div class="eq-row"><span>Villain</span><span id="eq-villain" class="eq-num">–</span></div>
+            <div class="eq-meta" id="eq-meta">Pick your two cards to start.</div>
+          </div>
+          <div id="outs-block" class="outs-block hidden"></div>
+          <div class="picker" id="picker"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= TRAINER ======================= -->
+    <section id="trainer" class="tab-panel">
+      <div class="panel-head">
+        <h1>Decision Trainer</h1>
+        <p>All cards face up. Count outs, estimate equity, compare to the price. Call or fold?</p>
+      </div>
+      <div class="trainer-grid">
+        <div class="felt" id="trainer-felt">
+          <div class="seat"><div class="seat-label">Villain <span class="muted" id="t-villain-hand"></span></div><div class="slots" id="t-villain"></div></div>
+          <div class="board"><div class="seat-label" id="t-street">Board</div><div class="slots" id="t-board"></div></div>
+          <div class="pot-line"><span class="chip">Pot <b id="t-pot"></b></span><span class="chip bet">Villain bets <b id="t-bet"></b></span></div>
+          <div class="seat"><div class="seat-label">You <span class="muted" id="t-hero-hand"></span></div><div class="slots" id="t-hero"></div></div>
+        </div>
+        <div class="card-panel">
+          <label class="slider-label">Your equity estimate: <b id="t-guess-val">30%</b></label>
+          <input type="range" min="0" max="100" value="30" id="t-guess">
+          <div class="btn-row">
+            <button class="action fold" id="t-fold">Fold</button>
+            <button class="action call" id="t-call">Call</button>
+          </div>
+          <div id="t-reveal" class="reveal hidden"></div>
+          <div class="score-row">
+            <span>Streak <b id="t-streak">0</b></span>
+            <span>Correct <b id="t-correct">0</b>/<b id="t-total">0</b></span>
+            <span>Avg estimate error <b id="t-err">–</b></span>
+          </div>
+          <button class="primary wide" id="t-next">Next spot →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= DRILLS ======================= -->
+    <section id="drills" class="tab-panel">
+      <div class="panel-head">
+        <h1>Drills</h1>
+        <p>60 seconds of rapid-fire poker math. Like Zetamac, for pot odds.</p>
+      </div>
+      <div class="drill-card">
+        <div class="drill-top">
+          <span class="timer" id="d-timer">60</span>
+          <span>Score <b id="d-score">0</b></span>
+          <span>Best <b id="d-best">0</b></span>
+        </div>
+        <div class="drill-q" id="d-question">Press start. Each question has one right answer.</div>
+        <div class="drill-options" id="d-options"></div>
+        <div class="drill-feedback" id="d-feedback"></div>
+        <button class="primary wide" id="d-start">Start 60-second drill</button>
+      </div>
+    </section>
+
+    <!-- ======================= PLAY ======================= -->
+    <section id="play" class="tab-panel">
+      <div class="panel-head">
+        <h1>Play the Bot</h1>
+        <p>Leduc Hold'em vs. the CFR+ equilibrium bot. Deck: J J Q Q K K. Pair the board to win, else high card.</p>
+      </div>
+      <div class="play-grid">
+        <div class="felt leduc">
+          <div class="seat"><div class="seat-label">Bot <span class="muted" id="p-bot-put"></span></div><div class="slots" id="p-bot"></div></div>
+          <div class="board"><div class="seat-label">Board</div><div class="slots" id="p-board"></div></div>
+          <div class="pot-line"><span class="chip">Pot <b id="p-pot">0</b></span></div>
+          <div class="seat"><div class="seat-label">You <span class="muted" id="p-you-put"></span></div><div class="slots" id="p-you"></div></div>
+          <div class="btn-row" id="p-actions"></div>
+        </div>
+        <div class="card-panel">
+          <div class="session-total">Session: <b id="p-total">0</b> chips over <b id="p-hands">0</b> hands</div>
+          <div class="log" id="p-log"></div>
+          <button class="primary wide" id="p-new">Deal a hand</button>
+          <p class="fineprint">After each hand you'll see what the equilibrium strategy would have done at each of your decisions. Rules: ante 1, bets of 2 (round 1) and 4 (round 2), max one raise per round.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= SOLVER ======================= -->
+    <section id="solver" class="tab-panel">
+      <div class="panel-head">
+        <h1>Solver</h1>
+        <p>Watch counterfactual regret minimization learn Kuhn poker (J, Q, K) from scratch.</p>
+      </div>
+      <div class="solver-grid">
+        <div class="card-panel">
+          <label class="slider-label">Iterations: <b id="s-iter-val">10</b></label>
+          <input type="range" min="0" max="14" value="3" id="s-iter">
+          <div class="stats">
+            <div class="stat"><div class="stat-num" id="s-value">–</div><div class="stat-label">Player 1 value<br><span class="muted">theory: −1/18 = −0.0556</span></div></div>
+            <div class="stat"><div class="stat-num" id="s-expl">–</div><div class="stat-label">Exploitability<br><span class="muted">0 = unbeatable</span></div></div>
+          </div>
+          <div id="s-table"></div>
+        </div>
+        <div class="card-panel">
+          <h3>Convergence (from <code>scripts/solve.py</code>)</h3>
+          <img src="exploitability.png" alt="exploitability vs iterations" class="chart">
+          <p class="fineprint">CFR+ reaches an exploitability of 0.00008 chips/hand on Leduc after 2,000 iterations, about 90× lower than vanilla CFR.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>A learning tool. Built with a Python engine, a CFR solver and FastAPI. Not for real-money play.</footer>
+  <script src="app.js"></script>
+</body>
+</html>
